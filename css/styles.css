@@ -509,6 +509,11 @@ footer img.h-12 {
   gap: 12px;
 }
 .demo-field { margin-bottom: 14px; }
+.demo-caption {
+  font-size: 0.72rem;
+  color: #6b7280;
+  margin-top: 4px;
+}
 
 /* Map */
 .demo-map {

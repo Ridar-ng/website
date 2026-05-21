@@ -8,23 +8,23 @@ const StikaDemo = (() => {
 
   const LOCATIONS = [
     { name: 'Kaduna Central', lat: 10.5105, lng: 7.4165, city: 'Kaduna' },
-    { name: 'Rigasa, Kaduna',  lat: 10.5410, lng: 7.3750, city: 'Kaduna' },
-    { name: 'Zaria',           lat: 11.0801, lng: 7.7069, city: 'Zaria' },
+    { name: 'Rigasa, Kaduna', lat: 10.5410, lng: 7.3750, city: 'Kaduna' },
+    { name: 'Zaria', lat: 11.0801, lng: 7.7069, city: 'Zaria' },
     { name: 'Barnawa, Kaduna', lat: 10.4833, lng: 7.4333, city: 'Kaduna' },
-    { name: 'Kano City',       lat: 12.0022, lng: 8.5920, city: 'Kano' },
-    { name: 'Sabon Gari, Kano',lat: 11.9700, lng: 8.5300, city: 'Kano' },
-    { name: 'Abuja Central',   lat: 9.0579,  lng: 7.4951, city: 'Abuja' },
-    { name: 'Wuse, Abuja',     lat: 9.0726,  lng: 7.4892, city: 'Abuja' },
-    { name: 'Garki, Abuja',    lat: 9.0380,  lng: 7.4900, city: 'Abuja' },
-    { name: 'Maitama, Abuja',  lat: 9.0890,  lng: 7.4950, city: 'Abuja' },
+    { name: 'Kano City', lat: 12.0022, lng: 8.5920, city: 'Kano' },
+    { name: 'Sabon Gari, Kano', lat: 11.9700, lng: 8.5300, city: 'Kano' },
+    { name: 'Abuja Central', lat: 9.0579, lng: 7.4951, city: 'Abuja' },
+    { name: 'Wuse, Abuja', lat: 9.0726, lng: 7.4892, city: 'Abuja' },
+    { name: 'Garki, Abuja', lat: 9.0380, lng: 7.4900, city: 'Abuja' },
+    { name: 'Maitama, Abuja', lat: 9.0890, lng: 7.4950, city: 'Abuja' },
   ];
 
   const CAMPAIGN_TYPES = [
     { value: 'brand_awareness', label: 'Brand Awareness' },
-    { value: 'product_launch',  label: 'Product Launch' },
-    { value: 'promotional',     label: 'Promotional' },
-    { value: 'event',           label: 'Event' },
-    { value: 'seasonal',        label: 'Seasonal' },
+    { value: 'product_launch', label: 'Product Launch' },
+    { value: 'promotional', label: 'Promotional' },
+    { value: 'event', label: 'Event' },
+    { value: 'seasonal', label: 'Seasonal' },
   ];
 
   let state = {
@@ -66,7 +66,7 @@ const StikaDemo = (() => {
   function calcBudget() {
     const c = state.campaign;
     const avg = c.tricycles;
-    
+
     // Calculate core ads cost (Base Cost)
     let adsCost = 0;
     if (c.rate_type === 'per_hour') {
@@ -74,27 +74,27 @@ const StikaDemo = (() => {
     } else {
       adsCost = c.rate_amount * avg * c.duration_days;
     }
-    
+
     // Platform fee (10%) applied to ads cost only
     const commission = Math.round(adsCost * 0.10);
-    
+
     // Verifications
     const vPrice = getVerificationPrice();
     const vTotal = (c.rate_type === 'fixed_daily') ? (vPrice * c.verifications * avg) : 0;
-    
+
     // Stickers
     const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
     const stickerTotal = c.sticker_preview ? (stickerPrices[c.sticker_size] * avg) : 0;
-    
+
     // Total sum
     const totalBase = adsCost + vTotal + stickerTotal;
     const grandTotal = totalBase + commission;
-    
-    return { 
+
+    return {
       base: totalBase, // This is the sum of sub-costs
       adsCost: adsCost,
-      commission: commission, 
-      total: grandTotal 
+      commission: commission,
+      total: grandTotal
     };
   }
 
@@ -212,14 +212,14 @@ const StikaDemo = (() => {
 
   function renderStickerPreviews(imgSrc) {
     if (!imgSrc) return 'Click to upload or drag sticker design';
-    
+
     const tray = el('div', { className: 'demo-sticker-tray' });
-    
+
     const prices = { small: 1000, medium: 2000, large: 4000 };
-    
+
     ['small', 'medium', 'large'].forEach(size => {
       const isSelected = state.campaign.sticker_size === size;
-      const card = el('div', { 
+      const card = el('div', {
         className: `demo-sticker-card ${size}${isSelected ? ' selected' : ''}`,
         onClick: (e) => {
           e.stopPropagation(); // Don't trigger the upload zone click
@@ -241,7 +241,7 @@ const StikaDemo = (() => {
       );
       tray.appendChild(card);
     });
-    
+
     return tray;
   }
 
@@ -249,7 +249,7 @@ const StikaDemo = (() => {
   function renderProgress() {
     const s = state.step;
     return el('div', { className: 'demo-steps' },
-      ...[1,2,3].flatMap((n, i) => {
+      ...[1, 2, 3].flatMap((n, i) => {
         const parts = [];
         const cls = n < s ? 'demo-step-dot done' : n === s ? 'demo-step-dot active' : 'demo-step-dot';
         parts.push(el('div', { className: cls }, n < s ? '\u2713' : String(n)));
@@ -313,11 +313,12 @@ const StikaDemo = (() => {
     wrap.appendChild(el('div', { className: 'demo-field' },
       el('label', { className: 'demo-label' }, 'Radius'),
       el('div', { className: 'demo-radius-ctrl' },
-        el('button', { className: 'demo-radius-btn', onClick: () => { c.radius_meters = Math.max(2000, c.radius_meters - 1000); updateMapView(); updateRadiusLabel(); }}, '\u2212'),
+        el('button', { className: 'demo-radius-btn', onClick: () => { c.radius_meters = Math.max(2000, c.radius_meters - 1000); updateMapView(); updateRadiusLabel(); } }, '\u2212'),
         el('span', { id: 'demo-radius-label', style: 'min-width:80px;text-align:center;font-weight:600;' },
           (c.radius_meters / 1000).toFixed(1) + ' km'),
-        el('button', { className: 'demo-radius-btn', onClick: () => { c.radius_meters = Math.min(50000, c.radius_meters + 1000); updateMapView(); updateRadiusLabel(); }}, '+')
-      )
+        el('button', { className: 'demo-radius-btn', onClick: () => { c.radius_meters = Math.min(50000, c.radius_meters + 1000); updateMapView(); updateRadiusLabel(); } }, '+')
+      ),
+      el('div', { className: 'demo-caption' }, 'Minimum: 2.0 km')
     ));
 
     // Duration + Tricycles row
@@ -326,19 +327,19 @@ const StikaDemo = (() => {
         const inp = el('input', { className: 'demo-input', type: 'number', min: '7', value: String(c.duration_days) });
         inp.addEventListener('input', e => { c.duration_days = Math.max(7, parseInt(e.target.value) || 7); updateBudgetDisplay(); });
         return inp;
-      }),
+      }, null, 'Minimum: 7 days'),
       field('Number of Tricycles', () => {
         const inp = el('input', { className: 'demo-input', type: 'number', min: '20', value: String(c.tricycles) });
         inp.addEventListener('input', e => { c.tricycles = Math.max(20, parseInt(e.target.value) || 20); updateBudgetDisplay(); });
         return inp;
-      })
+      }, null, 'Minimum: 20')
     ));
 
     // Rate type + rate amount row
     wrap.appendChild(el('div', { className: 'demo-row' },
       field('Rate Type', () => {
         const sel = el('select', { className: 'demo-select' });
-        [['fixed_daily','Fixed Daily Rate'],['per_hour','Per Hour']].forEach(([v,l]) => {
+        [['fixed_daily', 'Fixed Daily Rate'], ['per_hour', 'Per Hour']].forEach(([v, l]) => {
           const opt = el('option', { value: v }, l);
           if (v === c.rate_type) opt.selected = true;
           sel.appendChild(opt);
@@ -350,11 +351,14 @@ const StikaDemo = (() => {
           if (rateInp) rateInp.value = c.rate_amount;
           const rateLabel = document.getElementById('demo-rate-label');
           if (rateLabel) rateLabel.textContent = c.rate_type === 'per_hour' ? 'Rate per Hour (\u20A6)' : 'Daily Rate (\u20A6)';
-          
+
+          const rateCaption = document.getElementById('demo-rate-caption');
+          if (rateCaption) rateCaption.textContent = c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100';
+
           // Toggle verifications visibility
           const vField = document.getElementById('demo-verifications-field');
           if (vField) vField.style.display = c.rate_type === 'fixed_daily' ? 'block' : 'none';
-          
+
           updateBudgetDisplay();
         });
         return sel;
@@ -363,26 +367,27 @@ const StikaDemo = (() => {
         const inp = el('input', { className: 'demo-input', type: 'number', id: 'demo-rate-input', min: c.rate_type === 'per_hour' ? '15' : '100', value: String(c.rate_amount) });
         inp.addEventListener('input', e => { c.rate_amount = Math.max(0, parseFloat(e.target.value) || 0); updateBudgetDisplay(); });
         return inp;
-      }, 'demo-rate-label')
+      }, 'demo-rate-label', c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100', 'demo-rate-caption')
     ));
 
     // Verifications (Only for fixed_daily)
     const vField = el('div', { id: 'demo-verifications-field', className: 'demo-field', style: `display: ${c.rate_type === 'fixed_daily' ? 'block' : 'none'};` },
       el('label', { className: 'demo-label' }, 'Total Verifications (per tricycle)'),
-      el('input', { 
-        className: 'demo-input', 
-        type: 'number', 
-        min: '1', 
+      el('input', {
+        className: 'demo-input',
+        type: 'number',
+        min: '1',
         value: String(c.verifications),
         onInput: e => { c.verifications = Math.max(1, parseInt(e.target.value) || 1); updateBudgetDisplay(); }
-      })
+      }),
+      el('div', { className: 'demo-caption' }, 'Minimum: 1 verification')
     );
     wrap.appendChild(vField);
 
     // Sticker Upload Simulation
     wrap.appendChild(el('div', { className: 'demo-field' },
       el('label', { className: 'demo-label' }, 'Campaign Sticker Design (Optional)'),
-      el('div', { 
+      el('div', {
         className: 'demo-upload-zone',
         id: 'demo-upload-zone',
         style: 'border: 2px dashed #d1d5db; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s;',
@@ -422,12 +427,15 @@ const StikaDemo = (() => {
     return wrap;
   }
 
-  function field(label, inputFn, labelId) {
+  function field(label, inputFn, labelId, captionText, captionId) {
     const d = el('div', { className: 'demo-field' });
     const lbl = el('label', { className: 'demo-label' }, label);
     if (labelId) lbl.id = labelId;
     d.appendChild(lbl);
     d.appendChild(inputFn());
+    if (captionText) {
+      d.appendChild(el('div', { className: 'demo-caption', id: captionId }, captionText));
+    }
     return d;
   }
 
@@ -436,16 +444,16 @@ const StikaDemo = (() => {
     const brkEl = document.getElementById('demo-budget-breakdown');
     const b = calcBudget();
     const c = state.campaign;
-    
+
     if (amtEl) amtEl.textContent = fmtMoney(b.total);
-    
+
     if (brkEl) {
       const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
       const stickerTotal = c.sticker_preview ? (stickerPrices[c.sticker_size] * c.tricycles) : 0;
-      
+
       const vPrice = getVerificationPrice();
       const vTotal = (c.rate_type === 'fixed_daily') ? (vPrice * c.verifications * c.tricycles) : 0;
-      
+
       let brkText = `Ads: ${fmtMoney(b.adsCost)}`;
       if (vTotal > 0) brkText += ` + Verifications: ${fmtMoney(vTotal)}`;
       if (stickerTotal > 0) brkText += ` + Stickers: ${fmtMoney(stickerTotal)}`;
@@ -467,7 +475,7 @@ const StikaDemo = (() => {
 
     // Simulate some real-time data for the premium feel
     const spentPct = 35 + Math.random() * 30; // 35-65%
-    const exposureHours = Math.round(c.duration_days * c.tricycles * 10 * (spentPct / 100)); 
+    const exposureHours = Math.round(c.duration_days * c.tricycles * 10 * (spentPct / 100));
     const remainingDays = Math.max(1, Math.round(c.duration_days * ((100 - spentPct) / 100)));
     const riders = c.tricycles;
 
@@ -503,7 +511,7 @@ const StikaDemo = (() => {
     const adsBase = b.base - vTotal - stickerTotal;
 
     const ecoBox = el('div', { className: 'demo-eco-card' },
-      el('div', { className: 'demo-eco-header' }, 
+      el('div', { className: 'demo-eco-header' },
         el('span', null, 'Campaign Economics'),
         el('span', { className: 'demo-eco-badge' }, 'Real-time')
       ),
@@ -539,7 +547,7 @@ const StikaDemo = (() => {
     ));
 
     // Simulation Notice
-    wrap.appendChild(el('div', { className: 'demo-notice-green' }, 
+    wrap.appendChild(el('div', { className: 'demo-notice-green' },
       '✨ This dashboard visualizes your campaign performance in real-time. Data is simulated based on your configuration.'
     ));
 
@@ -614,7 +622,7 @@ const StikaDemo = (() => {
     const rateLbl = c.rate_type === 'per_hour' ? `\u20A6${c.rate_amount}/hour` : `\u20A6${c.rate_amount}/day`;
     const stickerPart = c.sticker_preview ? ` with ${c.sticker_size} stickers` : '';
     const verificationPart = c.rate_type === 'fixed_daily' ? ` and ${c.verifications} verifications per tricycle` : '';
-    
+
     return `Hello, I am ${name} and I would like you to help me create a ${typeLbl} campaign in ${c.location_name} for a duration of ${c.duration_days} days with ${c.tricycles} tricycles${stickerPart}${verificationPart} at a rate of ${rateLbl}. The estimated budget is ${fmtMoney(calcBudget().total)}. Please get in touch so we can discuss further.`;
   }
 
@@ -696,7 +704,7 @@ const StikaDemo = (() => {
     if (state.step === 2) {
       loadLeaflet().then(() => {
         initMiniMap('demo-minimap-premium');
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }
 
@@ -707,7 +715,7 @@ const StikaDemo = (() => {
         alert('Please enter a campaign name.');
         return;
       }
-      
+
       const c = state.campaign;
       const minRate = c.rate_type === 'per_hour' ? 15 : 100;
       if (c.rate_amount < minRate) {
@@ -828,8 +836,8 @@ const StikaDemo = (() => {
 
   function close() {
     // Clean up maps
-    if (map) { try { map.remove(); } catch(e){} map = null; marker = null; circle = null; }
-    if (miniMap) { try { miniMap.remove(); } catch(e){} miniMap = null; miniCircle = null; }
+    if (map) { try { map.remove(); } catch (e) { } map = null; marker = null; circle = null; }
+    if (miniMap) { try { miniMap.remove(); } catch (e) { } miniMap = null; miniCircle = null; }
 
     const overlay = document.getElementById('demo-overlay');
     if (overlay) {
