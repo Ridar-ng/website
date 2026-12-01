@@ -383,7 +383,7 @@ const StikaDemo = (() => {
         value: String(c.verifications),
         onInput: e => { c.verifications = Math.max(1, parseInt(e.target.value) || 1); updateBudgetDisplay(); }
       }),
-      el('div', { className: 'demo-caption' }, 'Minimum: 1 verification (₦200 each)')
+      el('div', { className: 'demo-caption' }, 'Minimum: 1 verification')
     );
 
     wrap.appendChild(el('div', { className: 'demo-row' },
