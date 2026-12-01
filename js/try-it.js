@@ -4,7 +4,18 @@
  */
 const StikaDemo = (() => {
   // ── State ──────────────────────────────────────────────────────────
-  const API_BASE = 'https://bold.stika.ng/api/v1/agencies';
+  function getClientPortalBase() {
+    if (typeof window !== 'undefined' && window.STIKA_CLIENT_PORTAL_URL) {
+      return String(window.STIKA_CLIENT_PORTAL_URL).replace(/\/$/, '');
+    }
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ) {
+      return 'http://localhost:3000';
+    }
+    return 'https://ad.stika.ng';
+  }
 
   const LOCATIONS = [
     { name: 'Kaduna Central', lat: 10.5105, lng: 7.4165, city: 'Kaduna' },
@@ -44,18 +55,14 @@ const StikaDemo = (() => {
       sticker_preview: null,
       sticker_size: 'medium',
     },
-    contact: { full_name: '', email: '', phone: '', message: '' },
+    contact: { full_name: '', email: '', phone: '', message: '', messageManuallyEdited: false },
     submitting: false,
     error: '',
     verifying: false, // For CV simulation
   };
 
   function getVerificationPrice() {
-    const loc = LOCATIONS.find(l => l.name === state.campaign.location_name);
-    const city = loc ? loc.city : 'Kaduna';
-    if (city === 'Abuja') return 300;
-    if (city === 'Kano') return 150;
-    return 200; // Kaduna & Zaria
+    return 200; // Flat ₦200 per verification across all locations
   }
 
   // Leaflet references
@@ -335,40 +342,36 @@ const StikaDemo = (() => {
       }, null, 'Minimum: 20')
     ));
 
-    // Rate type + rate amount row
-    wrap.appendChild(el('div', { className: 'demo-row' },
-      field('Rate Type', () => {
-        const sel = el('select', { className: 'demo-select' });
-        [['fixed_daily', 'Fixed Daily Rate'], ['per_hour', 'Per Hour']].forEach(([v, l]) => {
-          const opt = el('option', { value: v }, l);
-          if (v === c.rate_type) opt.selected = true;
-          sel.appendChild(opt);
-        });
-        sel.addEventListener('change', e => {
-          c.rate_type = e.target.value;
-          c.rate_amount = e.target.value === 'per_hour' ? 50 : 500;
-          const rateInp = document.getElementById('demo-rate-input');
-          if (rateInp) rateInp.value = c.rate_amount;
-          const rateLabel = document.getElementById('demo-rate-label');
-          if (rateLabel) rateLabel.textContent = c.rate_type === 'per_hour' ? 'Rate per Hour (\u20A6)' : 'Daily Rate (\u20A6)';
+    // Rate type (hidden — locked to Fixed Daily until hourly is enabled in next version) + rate amount & verifications row
+    c.rate_type = 'fixed_daily';
+    const rateTypeField = field('Rate Type', () => {
+      const sel = el('select', { className: 'demo-select' });
+      [['fixed_daily', 'Fixed Daily Rate'], ['per_hour', 'Per Hour']].forEach(([v, l]) => {
+        const opt = el('option', { value: v }, l);
+        if (v === c.rate_type) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', e => {
+        c.rate_type = e.target.value;
+        c.rate_amount = e.target.value === 'per_hour' ? 50 : 500;
+        const rateInp = document.getElementById('demo-rate-input');
+        if (rateInp) rateInp.value = c.rate_amount;
+        const rateLabel = document.getElementById('demo-rate-label');
+        if (rateLabel) rateLabel.textContent = c.rate_type === 'per_hour' ? 'Rate per Hour (\u20A6)' : 'Daily Rate (\u20A6)';
 
-          const rateCaption = document.getElementById('demo-rate-caption');
-          if (rateCaption) rateCaption.textContent = c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100';
+        const rateCaption = document.getElementById('demo-rate-caption');
+        if (rateCaption) rateCaption.textContent = c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100';
 
-          // Toggle verifications visibility
-          const vField = document.getElementById('demo-verifications-field');
-          if (vField) vField.style.display = c.rate_type === 'fixed_daily' ? 'block' : 'none';
+        // Toggle verifications visibility
+        const vEl = document.getElementById('demo-verifications-field');
+        if (vEl) vEl.style.display = c.rate_type === 'fixed_daily' ? 'block' : 'none';
 
-          updateBudgetDisplay();
-        });
-        return sel;
-      }),
-      field(c.rate_type === 'per_hour' ? 'Rate per Hour (\u20A6)' : 'Daily Rate (\u20A6)', () => {
-        const inp = el('input', { className: 'demo-input', type: 'number', id: 'demo-rate-input', min: c.rate_type === 'per_hour' ? '15' : '100', value: String(c.rate_amount) });
-        inp.addEventListener('input', e => { c.rate_amount = Math.max(0, parseFloat(e.target.value) || 0); updateBudgetDisplay(); });
-        return inp;
-      }, 'demo-rate-label', c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100', 'demo-rate-caption')
-    ));
+        updateBudgetDisplay();
+      });
+      return sel;
+    });
+    rateTypeField.style.display = 'none';
+    rateTypeField.setAttribute('aria-hidden', 'true');
 
     // Verifications (Only for fixed_daily)
     const vField = el('div', { id: 'demo-verifications-field', className: 'demo-field', style: `display: ${c.rate_type === 'fixed_daily' ? 'block' : 'none'};` },
@@ -380,9 +383,18 @@ const StikaDemo = (() => {
         value: String(c.verifications),
         onInput: e => { c.verifications = Math.max(1, parseInt(e.target.value) || 1); updateBudgetDisplay(); }
       }),
-      el('div', { className: 'demo-caption' }, 'Minimum: 1 verification')
+      el('div', { className: 'demo-caption' }, 'Minimum: 1 verification (₦200 each)')
     );
-    wrap.appendChild(vField);
+
+    wrap.appendChild(el('div', { className: 'demo-row' },
+      rateTypeField,
+      field(c.rate_type === 'per_hour' ? 'Rate per Hour (\u20A6)' : 'Daily Rate (\u20A6)', () => {
+        const inp = el('input', { className: 'demo-input', type: 'number', id: 'demo-rate-input', min: c.rate_type === 'per_hour' ? '15' : '100', value: String(c.rate_amount) });
+        inp.addEventListener('input', e => { c.rate_amount = Math.max(0, parseFloat(e.target.value) || 0); updateBudgetDisplay(); });
+        return inp;
+      }, 'demo-rate-label', c.rate_type === 'per_hour' ? 'Minimum: \u20A615' : 'Minimum: \u20A6100', 'demo-rate-caption'),
+      vField
+    ));
 
     // Sticker Upload Simulation
     wrap.appendChild(el('div', { className: 'demo-field' },
@@ -519,7 +531,7 @@ const StikaDemo = (() => {
         ecoRow('Base Cost', fmtMoney(b.adsCost)),
         ...(c.rate_type === 'fixed_daily' ? [ecoRow('Verifications', fmtMoney(vTotal))] : []),
         ...(stickerTotal > 0 ? [ecoRow('Sticker Printing', fmtMoney(stickerTotal))] : []),
-        ecoRow('Platform Fee', fmtMoney(b.commission)),
+        ecoRow('Platform Fee (10%)', fmtMoney(b.commission)),
         ecoRow('Estimated VAT (7.5%)', fmtMoney(Math.round(totalBudget * 0.075))),
         el('div', { className: 'demo-eco-total' },
           el('span', null, 'Projected Total'),
@@ -571,41 +583,77 @@ const StikaDemo = (() => {
     );
   }
 
-  // ── Step 3: Connect with Agencies ──────────────────────────────────
+  // ── Step 3: Client Signup Handoff ───────────────────────────────────
   function renderStep3() {
+    const c = state.campaign;
+    const b = calcBudget();
     const wrap = el('div', null);
+    const typeLbl = CAMPAIGN_TYPES.find(t => t.value === c.type)?.label || c.type;
+    const rateSummary = c.rate_type === 'per_hour'
+      ? `${fmtMoney(c.rate_amount)}/hr`
+      : `${fmtMoney(c.rate_amount)}/day`;
+    const metaParts = [
+      `${c.location_name} (${(c.radius_meters / 1000).toFixed(1)} km)`,
+      `${c.duration_days} days`,
+      `${c.tricycles} tricycles`,
+      rateSummary,
+      c.sticker_preview ? `Sticker: ${c.sticker_size}` : 'No sticker uploaded',
+    ];
 
-    // Minimal contact form
-    wrap.appendChild(el('div', { style: 'border-top:1px solid #e5e7eb;padding-top:16px;margin-top:8px;' },
-      el('label', { className: 'demo-label', style: 'font-size:.9rem;margin-bottom:10px;display:block;' }, 'Your Contact Details')
+    wrap.appendChild(el('div', { className: 'demo-handoff-card' },
+      el('div', { className: 'demo-handoff-top' },
+        el('div', null,
+          el('h3', { className: 'demo-handoff-title' }, c.name || 'Untitled Campaign'),
+          el('div', { className: 'demo-handoff-type' }, typeLbl)
+        ),
+        el('div', { className: 'demo-handoff-budget' },
+          el('span', { className: 'demo-handoff-budget-label' }, 'Est. Budget'),
+          el('strong', null, fmtMoney(b.total))
+        )
+      ),
+      el('p', { className: 'demo-handoff-meta' }, metaParts.join(' \u2022 ')),
+      el('p', { className: 'demo-handoff-note' },
+        'Continue to create a free Stika Client account so you can submit this campaign directly. After submission, Stika Admin will manually assign a vetted agency to manage and launch your campaign.'
+      )
     ));
 
-    wrap.appendChild(field('Full Name', () => {
-      const inp = el('input', { className: 'demo-input', placeholder: 'Your full name', value: state.contact.full_name });
-      inp.addEventListener('input', e => { state.contact.full_name = e.target.value; prefillMessage(); });
-      return inp;
-    }));
+    if (c.sticker_preview) {
+      wrap.appendChild(el('div', { className: 'demo-note-amber' },
+        'Sticker artwork note: Browser security prevents moving uploaded image files across sites. You can quickly re-attach your sticker design in the Client Portal before final submission.'
+      ));
+    }
 
-    wrap.appendChild(el('div', { className: 'demo-row' },
-      field('Email', () => {
-        const inp = el('input', { className: 'demo-input', type: 'email', placeholder: 'email@example.com', value: state.contact.email });
-        inp.addEventListener('input', e => { state.contact.email = e.target.value; });
-        return inp;
-      }),
-      field('Phone *', () => {
-        const inp = el('input', { className: 'demo-input', type: 'tel', placeholder: '080XXXXXXXX', value: state.contact.phone });
-        inp.addEventListener('input', e => { state.contact.phone = e.target.value; });
-        return inp;
-      })
-    ));
-
-    wrap.appendChild(field('Message (optional)', () => {
-      const ta = el('textarea', { className: 'demo-textarea', id: 'demo-message', placeholder: 'Tell us about your needs...' });
-      ta.value = state.contact.message || buildPrefillMessage();
-      ta.addEventListener('input', e => { state.contact.message = e.target.value; });
-      if (!state.contact.message) state.contact.message = buildPrefillMessage();
+    wrap.appendChild(field('Campaign Brief / Message (optional)', () => {
+      const ta = el('textarea', { className: 'demo-textarea', id: 'demo-message', placeholder: 'Tell Stika and your assigned agency about your campaign goals...' });
+      if (!state.contact.messageManuallyEdited || !state.contact.message) {
+        state.contact.message = buildPrefillMessage();
+      }
+      ta.value = state.contact.message;
+      const syncMessage = e => {
+        state.contact.message = e.target.value;
+        state.contact.messageManuallyEdited = true;
+        const link = document.getElementById('demo-login-link');
+        if (link) link.href = getClientPortalAuthUrl('login');
+      };
+      ta.addEventListener('input', syncMessage);
+      ta.addEventListener('change', syncMessage);
       return ta;
     }));
+
+    const loginLink = el('a', {
+      id: 'demo-login-link',
+      href: getClientPortalAuthUrl('login'),
+      className: 'demo-handoff-link',
+      onClick: e => {
+        e.preventDefault();
+        window.location.href = getClientPortalAuthUrl('login');
+      }
+    }, 'Log in to Submit \u2192');
+
+    wrap.appendChild(el('div', { className: 'demo-handoff-login-row' },
+      el('span', null, 'Already have a Stika client account? '),
+      loginLink
+    ));
 
     // Error display
     if (state.error) {
@@ -623,27 +671,67 @@ const StikaDemo = (() => {
     const stickerPart = c.sticker_preview ? ` with ${c.sticker_size} stickers` : '';
     const verificationPart = c.rate_type === 'fixed_daily' ? ` and ${c.verifications} verifications per tricycle` : '';
 
-    return `Hello, I am ${name} and I would like you to help me create a ${typeLbl} campaign in ${c.location_name} for a duration of ${c.duration_days} days with ${c.tricycles} tricycles${stickerPart}${verificationPart} at a rate of ${rateLbl}. The estimated budget is ${fmtMoney(calcBudget().total)}. Please get in touch so we can discuss further.`;
+    return `Hello, I am ${name} and I would like to submit a ${typeLbl} campaign in ${c.location_name} for ${c.duration_days} days with ${c.tricycles} tricycles${stickerPart}${verificationPart} at ${rateLbl}. Estimated budget is ${fmtMoney(calcBudget().total)}.`;
   }
 
-  function prefillMessage() {
-    const ta = document.getElementById('demo-message');
-    if (ta) {
-      state.contact.message = buildPrefillMessage();
-      ta.value = state.contact.message;
+  function buildDraftPayload() {
+    const c = state.campaign;
+    const message = (state.contact.message || buildPrefillMessage() || '').trim();
+    return {
+      v: 1,
+      name: (c.name || '').trim() || 'My Stika Campaign',
+      campaignType: c.type || 'brand_awareness',
+      hasSticker: Boolean(c.sticker_preview),
+      stickerSize: c.sticker_size || 'medium',
+      stickerOmittedDueToSize: Boolean(c.sticker_preview),
+      notes: message,
+      notesManuallyEdited: Boolean(state.contact.messageManuallyEdited),
+      geofence: {
+        name: c.location_name || 'Campaign Area',
+        locationLabel: c.location_name || 'Campaign Area',
+        latitude: Number(c.lat),
+        longitude: Number(c.lng),
+        radiusKm: +(Number(c.radius_meters || 5000) / 1000).toFixed(1),
+        durationDays: Math.max(7, Math.floor(Number(c.duration_days) || 30)),
+        tricycles: Math.max(20, Math.floor(Number(c.tricycles) || 25)),
+        rateType: c.rate_type === 'per_hour' ? 'per_hour' : 'fixed_daily',
+        dailyRate: c.rate_type === 'fixed_daily' ? Number(c.rate_amount || 500) : 500,
+        hourlyRate: c.rate_type === 'per_hour' ? Number(c.rate_amount || 50) : 50,
+        requiredVerifications: c.rate_type === 'fixed_daily'
+          ? Math.max(1, Math.floor(Number(c.verifications) || 1))
+          : 1,
+      },
+    };
+  }
+
+  function encodeDraftPayload(payload) {
+    const json = JSON.stringify(payload);
+    if (typeof TextEncoder !== 'undefined') {
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
+    return btoa(unescape(encodeURIComponent(json)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
   }
 
-  // ── Success state ──────────────────────────────────────────────────
-  function renderSuccess() {
-    const wrap = el('div', { className: 'demo-success' },
-      el('div', { className: 'demo-success-icon' }, '\u2713'),
-      el('h3', { style: 'margin:0 0 8px;' }, 'Request Sent!'),
-      el('p', { style: 'color:#6b7280;margin:0 0 20px;' },
-        'Your interest has been received. Our team will be in touch with you soon!'),
-      el('button', { className: 'demo-btn demo-btn-primary', onClick: close }, 'Close')
-    );
-    return wrap;
+  function getClientPortalAuthUrl(mode) {
+    const base = getClientPortalBase();
+    const resumeTarget = '/client/campaigns/create?resume=submit';
+    const draft = encodeDraftPayload(buildDraftPayload());
+    const params = new URLSearchParams();
+    if (mode !== 'login') {
+      params.set('userType', 'client');
+    }
+    params.set('redirect', resumeTarget);
+    params.set('draft', draft);
+    const route = mode === 'login' ? '/auth/login' : '/auth/signup';
+    return `${base}${route}?${params.toString()}`;
   }
 
   // ── Main render ────────────────────────────────────────────────────
@@ -686,7 +774,7 @@ const StikaDemo = (() => {
         className: 'demo-btn demo-btn-primary',
         id: 'demo-submit-btn',
         onClick: submit
-      }, 'Submit Campaign');
+      }, 'Submit');
       nav.appendChild(submitBtn);
     }
     contentWrap.appendChild(nav);
@@ -735,11 +823,6 @@ const StikaDemo = (() => {
     state.step = n;
     state.error = '';
 
-    // Fetch data when entering step 3 (if needed)
-    if (n === 3) {
-      // Logic for step 3 entry
-    }
-
     render();
 
     // Scroll panel to top
@@ -747,81 +830,27 @@ const StikaDemo = (() => {
     if (panel) panel.scrollTop = 0;
   }
 
-  // ── API calls ──────────────────────────────────────────────────────
-
-
+  // ── Client Portal Redirect ─────────────────────────────────────────
   function submit() {
-    const ct = state.contact;
+    if (state.submitting) return;
     state.error = '';
-
-    // Validation
-    if (!ct.phone.trim()) { state.error = 'Phone number is required.'; render(); return; }
-    if (ct.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email)) { state.error = 'Enter a valid email address.'; render(); return; }
-
     state.submitting = true;
+
     const btn = document.getElementById('demo-submit-btn');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="demo-spinner"></span>Sending...'; }
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="demo-spinner"></span>Submitting...';
+    }
 
-    const c = state.campaign;
-    const payload = {
-      full_name: ct.full_name.trim(),
-      email: ct.email.trim(),
-      phone: ct.phone.trim(),
-      message: ct.message.trim(),
-      agency_ids: [],
-      campaign_concept: {
-        name: c.name,
-        type: c.type,
-        location_name: c.location_name,
-        lat: c.lat,
-        lng: c.lng,
-        radius_km: +(c.radius_meters / 1000).toFixed(1),
-        duration_days: c.duration_days,
-        tricycles: c.tricycles,
-        rate_type: c.rate_type,
-        rate_amount: c.rate_amount,
-        verifications: c.verifications,
-        sticker_size: c.sticker_size,
-        sticker_image: c.sticker_preview,
-        budget: fmtMoney(calcBudget().total),
-      }
-    };
-
-    fetch(API_BASE + '/demo-interest/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-      .then(r => r.json())
-      .then(data => {
-        state.submitting = false;
-        if (data.success) {
-          // Show success
-          const body = document.getElementById('demo-body');
-          if (body) {
-            body.innerHTML = '';
-            body.appendChild(renderProgress());
-            const bdy = el('div', { className: 'demo-body' });
-            bdy.appendChild(renderSuccess());
-            body.appendChild(bdy);
-          }
-        } else {
-          state.error = data.message || 'Something went wrong. Please try again.';
-          render();
-        }
-      })
-      .catch(() => {
-        state.submitting = false;
-        state.error = 'Network error. Please check your connection and try again.';
-        render();
-      });
+    window.location.href = getClientPortalAuthUrl('signup');
   }
 
   // ── Open / Close ───────────────────────────────────────────────────
   function open() {
     // Reset state
     state.step = 1;
-    state.contact = { full_name: '', email: '', phone: '', message: '' };
+    state.campaign.rate_type = 'fixed_daily';
+    state.contact = { full_name: '', email: '', phone: '', message: '', messageManuallyEdited: false };
     state.error = '';
     state.submitting = false;
     map = null; marker = null; circle = null; miniMap = null; miniCircle = null;
