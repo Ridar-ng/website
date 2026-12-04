@@ -613,7 +613,7 @@ const StikaDemo = (() => {
       ),
       el('p', { className: 'demo-handoff-meta' }, metaParts.join(' \u2022 ')),
       el('p', { className: 'demo-handoff-note' },
-        'Continue to create a free Stika Client account so you can submit this campaign directly. After submission, Stika Admin will manually assign a vetted agency to manage and launch your campaign.'
+        'Continue to create a free Stika Client account so you can submit this campaign directly. After submission, our team reviews your setup and prepares your campaign for rollout.'
       )
     ));
 
@@ -624,7 +624,7 @@ const StikaDemo = (() => {
     }
 
     wrap.appendChild(field('Campaign Brief / Message (optional)', () => {
-      const ta = el('textarea', { className: 'demo-textarea', id: 'demo-message', placeholder: 'Tell Stika and your assigned agency about your campaign goals...' });
+      const ta = el('textarea', { className: 'demo-textarea', id: 'demo-message', placeholder: 'Tell us about your campaign goals, messaging, or rollout notes...' });
       if (!state.contact.messageManuallyEdited || !state.contact.message) {
         state.contact.message = buildPrefillMessage();
       }
