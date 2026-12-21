@@ -4,17 +4,25 @@
  */
 const StikaDemo = (() => {
   // ── State ──────────────────────────────────────────────────────────
-  function getClientPortalBase() {
-    if (typeof window !== 'undefined' && window.STIKA_CLIENT_PORTAL_URL) {
-      return String(window.STIKA_CLIENT_PORTAL_URL).replace(/\/$/, '');
+  function resolveUrlBase(windowKey, localUrl, prodUrl) {
+    if (typeof window !== 'undefined' && window[windowKey]) {
+      return String(window[windowKey]).replace(/\/$/, '');
     }
     if (
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ) {
-      return 'http://localhost:3000';
+      return localUrl;
     }
-    return 'https://ad.stika.ng';
+    return prodUrl;
+  }
+
+  function getApiBase() {
+    return resolveUrlBase('STIKA_API_BASE', 'http://localhost:8000/api/v1', 'https://bold.stika.ng/api/v1');
+  }
+
+  function getClientPortalBase() {
+    return resolveUrlBase('STIKA_CLIENT_PORTAL_URL', 'http://localhost:3000', 'https://ad.stika.ng');
   }
 
   const LOCATIONS = [
@@ -59,6 +67,11 @@ const StikaDemo = (() => {
     submitting: false,
     error: '',
     verifying: false, // For CV simulation
+    feeRates: {
+      loaded: false,
+      stikaServiceFeeRate: 0,
+      agencyFeeRate: 0,
+    },
   };
 
   function getVerificationPrice() {
@@ -82,8 +95,12 @@ const StikaDemo = (() => {
       adsCost = c.rate_amount * avg * c.duration_days;
     }
 
-    // Platform fee (10%) applied to ads cost only
-    const commission = Math.round(adsCost * 0.10);
+    // Dynamic Stika Service Fee + Agency Fee resolved from backend defaults
+    const stikaRate = state.feeRates.loaded ? state.feeRates.stikaServiceFeeRate : 0;
+    const agencyRate = state.feeRates.loaded ? state.feeRates.agencyFeeRate : 0;
+    const stikaServiceFee = Math.round(adsCost * (stikaRate / 100));
+    const agencyFee = Math.round(adsCost * (agencyRate / 100));
+    const commission = stikaServiceFee + agencyFee;
 
     // Verifications
     const vPrice = getVerificationPrice();
@@ -98,11 +115,58 @@ const StikaDemo = (() => {
     const grandTotal = totalBase + commission;
 
     return {
-      base: totalBase, // This is the sum of sub-costs
+      base: totalBase,
       adsCost: adsCost,
+      verificationsCost: vTotal,
+      stickersCost: stickerTotal,
+      stikaServiceFee: stikaServiceFee,
+      agencyFee: agencyFee,
+      stikaServiceFeeRate: stikaRate,
+      agencyFeeRate: agencyRate,
       commission: commission,
       total: grandTotal
     };
+  }
+
+  function formatBudgetBreakdownText(b) {
+    const stikaLabel = state.feeRates.loaded
+      ? `Stika Service Fee (${b.stikaServiceFeeRate}%)`
+      : 'Stika Service Fee';
+    const agencyLabel = state.feeRates.loaded
+      ? `Agency Fee (${b.agencyFeeRate}%)`
+      : 'Agency Fee';
+    let brkText = `Ads: ${fmtMoney(b.adsCost)}`;
+    if (b.verificationsCost > 0) brkText += ` + Verifications: ${fmtMoney(b.verificationsCost)}`;
+    if (b.stickersCost > 0) brkText += ` + Stickers: ${fmtMoney(b.stickersCost)}`;
+    brkText += ` + ${stikaLabel}: ${fmtMoney(b.stikaServiceFee)}`;
+    brkText += ` + ${agencyLabel}: ${fmtMoney(b.agencyFee)}`;
+    return brkText;
+  }
+
+  function loadFeeDefaults() {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    return fetch(`${getApiBase()}/campaigns/fee-defaults/`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!data || !data.success) return;
+        const stikaRate = Number(data.default_stika_service_fee_rate);
+        const agencyRate = Number(data.default_agency_fee_rate);
+        state.feeRates = {
+          loaded: true,
+          stikaServiceFeeRate: Number.isFinite(stikaRate) ? Math.max(0, stikaRate) : 0,
+          agencyFeeRate: Number.isFinite(agencyRate) ? Math.max(0, agencyRate) : 0,
+        };
+        updateBudgetDisplay();
+        if (state.step === 2) {
+          refreshStep2Economics();
+        } else if (state.step === 3) {
+          const estEl = document.getElementById('demo-handoff-est-total');
+          if (estEl) estEl.textContent = fmtMoney(calcBudget().total);
+        }
+      })
+      .catch(() => {
+        // Leave feeRates.loaded false when endpoint is unreachable
+      });
   }
 
   function budgetBreakdown() {
@@ -433,7 +497,7 @@ const StikaDemo = (() => {
     wrap.appendChild(el('div', { className: 'demo-budget-display', id: 'demo-budget-box' },
       el('div', { style: 'font-size:.85rem;color:#6b7280;margin-bottom:4px;font-weight:600;' }, 'Estimated Total Budget'),
       el('div', { className: 'demo-budget-amount', id: 'demo-budget-amount' }, fmtMoney(b.total)),
-      el('div', { className: 'demo-budget-breakdown', id: 'demo-budget-breakdown' }, `Base: ${fmtMoney(b.base)} + Platform Fee: ${fmtMoney(b.commission)}`)
+      el('div', { className: 'demo-budget-breakdown', id: 'demo-budget-breakdown' }, formatBudgetBreakdownText(b))
     ));
 
     return wrap;
@@ -455,22 +519,43 @@ const StikaDemo = (() => {
     const amtEl = document.getElementById('demo-budget-amount');
     const brkEl = document.getElementById('demo-budget-breakdown');
     const b = calcBudget();
-    const c = state.campaign;
 
     if (amtEl) amtEl.textContent = fmtMoney(b.total);
+    if (brkEl) brkEl.textContent = formatBudgetBreakdownText(b);
+  }
 
-    if (brkEl) {
-      const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
-      const stickerTotal = c.sticker_preview ? (stickerPrices[c.sticker_size] * c.tricycles) : 0;
+  function buildEconomicsRows(c, b) {
+    const stikaLabel = state.feeRates.loaded
+      ? `Stika Service Fee (${b.stikaServiceFeeRate}%)`
+      : 'Stika Service Fee';
+    const agencyLabel = state.feeRates.loaded
+      ? `Agency Fee (${b.agencyFeeRate}%)`
+      : 'Agency Fee';
+    const totalBudget = b.total;
+    const vat = Math.round(totalBudget * 0.075);
+    return [
+      ecoRow('Base Cost', fmtMoney(b.adsCost)),
+      ...(c.rate_type === 'fixed_daily' ? [ecoRow('Verifications', fmtMoney(b.verificationsCost))] : []),
+      ...(b.stickersCost > 0 ? [ecoRow('Sticker Printing', fmtMoney(b.stickersCost))] : []),
+      ecoRow(stikaLabel, fmtMoney(b.stikaServiceFee)),
+      ecoRow(agencyLabel, fmtMoney(b.agencyFee)),
+      ecoRow('Estimated VAT (7.5%)', fmtMoney(vat)),
+      el('div', { className: 'demo-eco-total' },
+        el('span', null, 'Projected Total'),
+        el('span', null, fmtMoney(totalBudget + vat))
+      )
+    ];
+  }
 
-      const vPrice = getVerificationPrice();
-      const vTotal = (c.rate_type === 'fixed_daily') ? (vPrice * c.verifications * c.tricycles) : 0;
-
-      let brkText = `Ads: ${fmtMoney(b.adsCost)}`;
-      if (vTotal > 0) brkText += ` + Verifications: ${fmtMoney(vTotal)}`;
-      if (stickerTotal > 0) brkText += ` + Stickers: ${fmtMoney(stickerTotal)}`;
-      brkText += ` + Fee: ${fmtMoney(b.commission)}`;
-      brkEl.textContent = brkText;
+  function refreshStep2Economics() {
+    const c = state.campaign;
+    const b = calcBudget();
+    const budgetMetric = document.getElementById('demo-dash-total-budget');
+    if (budgetMetric) budgetMetric.textContent = fmtMoney(b.total);
+    const ecoBody = document.getElementById('demo-eco-body');
+    if (ecoBody) {
+      ecoBody.innerHTML = '';
+      buildEconomicsRows(c, b).forEach(node => ecoBody.appendChild(node));
     }
   }
 
@@ -509,34 +594,20 @@ const StikaDemo = (() => {
 
     // Metric cards with icons and better styling
     wrap.appendChild(el('div', { className: 'demo-dash-grid' },
-      dashCard('Total Budget', fmtMoney(totalBudget), '₦'),
+      dashCard('Total Budget', fmtMoney(totalBudget), '₦', 'demo-dash-total-budget'),
       dashCard('Remaining', remainingDays + ' days', '📅'),
       dashCard('Exposure', exposureHours.toLocaleString() + ' hrs', '⏱'),
       dashCard('Fleet Size', String(riders), '🛺')
     ));
 
     // Live Economics Section
-    const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
-    const stickerTotal = c.sticker_preview ? (stickerPrices[c.sticker_size] * c.tricycles) : 0;
-    const vPrice = getVerificationPrice();
-    const vTotal = c.rate_type === 'fixed_daily' ? (vPrice * c.verifications * c.tricycles) : 0;
-    const adsBase = b.base - vTotal - stickerTotal;
-
     const ecoBox = el('div', { className: 'demo-eco-card' },
       el('div', { className: 'demo-eco-header' },
         el('span', null, 'Campaign Economics'),
         el('span', { className: 'demo-eco-badge' }, 'Real-time')
       ),
-      el('div', { className: 'demo-eco-body' },
-        ecoRow('Base Cost', fmtMoney(b.adsCost)),
-        ...(c.rate_type === 'fixed_daily' ? [ecoRow('Verifications', fmtMoney(vTotal))] : []),
-        ...(stickerTotal > 0 ? [ecoRow('Sticker Printing', fmtMoney(stickerTotal))] : []),
-        ecoRow('Platform Fee (10%)', fmtMoney(b.commission)),
-        ecoRow('Estimated VAT (7.5%)', fmtMoney(Math.round(totalBudget * 0.075))),
-        el('div', { className: 'demo-eco-total' },
-          el('span', null, 'Projected Total'),
-          el('span', null, fmtMoney(totalBudget + Math.round(totalBudget * 0.075)))
-        )
+      el('div', { className: 'demo-eco-body', id: 'demo-eco-body' },
+        ...buildEconomicsRows(c, b)
       )
     );
     wrap.appendChild(ecoBox);
@@ -573,12 +644,14 @@ const StikaDemo = (() => {
     );
   }
 
-  function dashCard(label, value, icon) {
+  function dashCard(label, value, icon, valueId) {
+    const valNode = el('div', { className: 'value' }, value);
+    if (valueId) valNode.id = valueId;
     return el('div', { className: 'demo-dash-card-premium' },
       el('div', { className: 'icon' }, icon),
       el('div', { className: 'content' },
         el('div', { className: 'label' }, label),
-        el('div', { className: 'value' }, value)
+        valNode
       )
     );
   }
@@ -608,7 +681,7 @@ const StikaDemo = (() => {
         ),
         el('div', { className: 'demo-handoff-budget' },
           el('span', { className: 'demo-handoff-budget-label' }, 'Est. Budget'),
-          el('strong', null, fmtMoney(b.total))
+          el('strong', { id: 'demo-handoff-est-total' }, fmtMoney(b.total))
         )
       ),
       el('p', { className: 'demo-handoff-meta' }, metaParts.join(' \u2022 ')),
@@ -860,6 +933,7 @@ const StikaDemo = (() => {
       overlay.classList.add('active');
       document.body.style.overflow = 'hidden';
       render();
+      loadFeeDefaults();
     }
   }
 
