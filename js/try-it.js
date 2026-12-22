@@ -46,6 +46,15 @@ const StikaDemo = (() => {
     { value: 'seasonal', label: 'Seasonal' },
   ];
 
+  const MIN_TRICYCLES = 20;
+  const MAX_TRICYCLES = 9000;
+
+  function clampTricycles(val) {
+    const parsed = Math.floor(Number(val));
+    if (!Number.isFinite(parsed) || parsed <= 0) return MIN_TRICYCLES;
+    return Math.min(MAX_TRICYCLES, Math.max(MIN_TRICYCLES, parsed));
+  }
+
   let state = {
     step: 1,
     campaign: {
@@ -85,7 +94,7 @@ const StikaDemo = (() => {
   // ── Budget calculation (mirrors web app logic) ─────────────────────
   function calcBudget() {
     const c = state.campaign;
-    const avg = c.tricycles;
+    const avg = clampTricycles(c.tricycles);
 
     // Calculate core ads cost (Base Cost)
     let adsCost = 0;
@@ -171,7 +180,7 @@ const StikaDemo = (() => {
 
   function budgetBreakdown() {
     const c = state.campaign;
-    const avg = Math.ceil((20 + c.tricycles) / 2);
+    const avg = Math.ceil((MIN_TRICYCLES + clampTricycles(c.tricycles)) / 2);
     if (c.rate_type === 'per_hour') {
       return `${c.duration_days} days x \u20A6${c.rate_amount}/hr x ${avg} tricycles x 10 hrs`;
     }
@@ -400,10 +409,31 @@ const StikaDemo = (() => {
         return inp;
       }, null, 'Minimum: 7 days'),
       field('Number of Tricycles', () => {
-        const inp = el('input', { className: 'demo-input', type: 'number', min: '20', value: String(c.tricycles) });
-        inp.addEventListener('input', e => { c.tricycles = Math.max(20, parseInt(e.target.value) || 20); updateBudgetDisplay(); });
+        const inp = el('input', {
+          className: 'demo-input',
+          id: 'demo-tricycles-input',
+          type: 'number',
+          min: String(MIN_TRICYCLES),
+          max: String(MAX_TRICYCLES),
+          value: String(c.tricycles),
+        });
+        inp.addEventListener('input', e => {
+          const raw = parseInt(e.target.value, 10);
+          if (Number.isFinite(raw) && raw > MAX_TRICYCLES) {
+            c.tricycles = MAX_TRICYCLES;
+            e.target.value = String(MAX_TRICYCLES);
+          } else {
+            c.tricycles = clampTricycles(raw);
+          }
+          updateBudgetDisplay();
+        });
+        inp.addEventListener('blur', e => {
+          c.tricycles = clampTricycles(e.target.value);
+          e.target.value = String(c.tricycles);
+          updateBudgetDisplay();
+        });
         return inp;
-      }, null, 'Minimum: 20')
+      }, null, `Minimum: ${MIN_TRICYCLES} · Maximum: ${MAX_TRICYCLES.toLocaleString()}`)
     ));
 
     // Rate type (hidden — locked to Fixed Daily until hourly is enabled in next version) + rate amount & verifications row
@@ -766,7 +796,7 @@ const StikaDemo = (() => {
         longitude: Number(c.lng),
         radiusKm: +(Number(c.radius_meters || 5000) / 1000).toFixed(1),
         durationDays: Math.max(7, Math.floor(Number(c.duration_days) || 30)),
-        tricycles: Math.max(20, Math.floor(Number(c.tricycles) || 25)),
+        tricycles: clampTricycles(c.tricycles || 25),
         rateType: c.rate_type === 'per_hour' ? 'per_hour' : 'fixed_daily',
         dailyRate: c.rate_type === 'fixed_daily' ? Number(c.rate_amount || 500) : 500,
         hourlyRate: c.rate_type === 'per_hour' ? Number(c.rate_amount || 50) : 50,
@@ -878,6 +908,14 @@ const StikaDemo = (() => {
       }
 
       const c = state.campaign;
+      const tricyclesInp = document.getElementById('demo-tricycles-input');
+      const rawTricycles = tricyclesInp ? parseInt(tricyclesInp.value, 10) : c.tricycles;
+      if (!Number.isFinite(rawTricycles) || rawTricycles < MIN_TRICYCLES || rawTricycles > MAX_TRICYCLES) {
+        alert(`Number of tricycles must be between ${MIN_TRICYCLES} and ${MAX_TRICYCLES.toLocaleString()}.`);
+        return;
+      }
+      c.tricycles = clampTricycles(rawTricycles);
+
       const minRate = c.rate_type === 'per_hour' ? 15 : 100;
       if (c.rate_amount < minRate) {
         alert(`Minimum rate for ${c.rate_type === 'per_hour' ? 'hourly' : 'daily'} campaigns is \u20A6${minRate}.`);
