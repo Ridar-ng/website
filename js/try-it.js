@@ -80,11 +80,15 @@ const StikaDemo = (() => {
       loaded: false,
       stikaServiceFeeRate: 0,
       agencyFeeRate: 0,
+      verificationFee: 200,
     },
   };
 
   function getVerificationPrice() {
-    return 200; // Flat ₦200 per verification across all locations
+    if (state.feeRates.loaded && Number.isFinite(state.feeRates.verificationFee)) {
+      return Math.max(0, state.feeRates.verificationFee);
+    }
+    return 200; // Default ₦200 per verification unless updated by admin
   }
 
   // Leaflet references
@@ -160,10 +164,12 @@ const StikaDemo = (() => {
         if (!data || !data.success) return;
         const stikaRate = Number(data.default_stika_service_fee_rate);
         const agencyRate = Number(data.default_agency_fee_rate);
+        const verifFee = Number(data.default_verification_fee);
         state.feeRates = {
           loaded: true,
           stikaServiceFeeRate: Number.isFinite(stikaRate) ? Math.max(0, stikaRate) : 0,
           agencyFeeRate: Number.isFinite(agencyRate) ? Math.max(0, agencyRate) : 0,
+          verificationFee: Number.isFinite(verifFee) ? Math.max(0, verifFee) : 200,
         };
         updateBudgetDisplay();
         if (state.step === 2) {
