@@ -46,13 +46,14 @@ const StikaDemo = (() => {
     { value: 'seasonal', label: 'Seasonal' },
   ];
 
-  const MIN_TRICYCLES = 20;
+  const DEFAULT_MIN_TRICYCLES = 20;
+  let minTricycles = DEFAULT_MIN_TRICYCLES;
   const MAX_TRICYCLES = 9000;
 
   function clampTricycles(val) {
     const parsed = Math.floor(Number(val));
-    if (!Number.isFinite(parsed) || parsed <= 0) return MIN_TRICYCLES;
-    return Math.min(MAX_TRICYCLES, Math.max(MIN_TRICYCLES, parsed));
+    if (!Number.isFinite(parsed) || parsed <= 0) return minTricycles;
+    return Math.min(MAX_TRICYCLES, Math.max(minTricycles, parsed));
   }
 
   let state = {
@@ -165,12 +166,28 @@ const StikaDemo = (() => {
         const stikaRate = Number(data.default_stika_service_fee_rate);
         const agencyRate = Number(data.default_agency_fee_rate);
         const verifFee = Number(data.default_verification_fee);
+        const serverMinRiders = Number(data.min_riders_per_geofence);
+        if (Number.isFinite(serverMinRiders) && serverMinRiders >= 1) {
+          minTricycles = Math.min(MAX_TRICYCLES, Math.floor(serverMinRiders));
+        } else if (data.debug_mode === true) {
+          minTricycles = 1;
+        } else {
+          minTricycles = DEFAULT_MIN_TRICYCLES;
+        }
         state.feeRates = {
           loaded: true,
           stikaServiceFeeRate: Number.isFinite(stikaRate) ? Math.max(0, stikaRate) : 0,
           agencyFeeRate: Number.isFinite(agencyRate) ? Math.max(0, agencyRate) : 0,
           verificationFee: Number.isFinite(verifFee) ? Math.max(0, verifFee) : 200,
         };
+        const tricyclesInp = document.getElementById('demo-tricycles-input');
+        if (tricyclesInp) {
+          tricyclesInp.min = String(minTricycles);
+        }
+        const tricyclesCaption = document.getElementById('demo-tricycles-caption');
+        if (tricyclesCaption) {
+          tricyclesCaption.textContent = `Minimum: ${minTricycles} · Maximum: ${MAX_TRICYCLES.toLocaleString()}`;
+        }
         updateBudgetDisplay();
         if (state.step === 2) {
           refreshStep2Economics();
@@ -186,7 +203,7 @@ const StikaDemo = (() => {
 
   function budgetBreakdown() {
     const c = state.campaign;
-    const avg = Math.ceil((MIN_TRICYCLES + clampTricycles(c.tricycles)) / 2);
+    const avg = Math.ceil((minTricycles + clampTricycles(c.tricycles)) / 2);
     if (c.rate_type === 'per_hour') {
       return `${c.duration_days} days x \u20A6${c.rate_amount}/hr x ${avg} tricycles x 10 hrs`;
     }
@@ -419,7 +436,7 @@ const StikaDemo = (() => {
           className: 'demo-input',
           id: 'demo-tricycles-input',
           type: 'number',
-          min: String(MIN_TRICYCLES),
+          min: String(minTricycles),
           max: String(MAX_TRICYCLES),
           value: String(c.tricycles),
         });
@@ -439,7 +456,7 @@ const StikaDemo = (() => {
           updateBudgetDisplay();
         });
         return inp;
-      }, null, `Minimum: ${MIN_TRICYCLES} · Maximum: ${MAX_TRICYCLES.toLocaleString()}`)
+      }, null, `Minimum: ${minTricycles} · Maximum: ${MAX_TRICYCLES.toLocaleString()}`, 'demo-tricycles-caption')
     ));
 
     // Rate type (hidden — locked to Fixed Daily until hourly is enabled in next version) + rate amount & verifications row
@@ -916,8 +933,8 @@ const StikaDemo = (() => {
       const c = state.campaign;
       const tricyclesInp = document.getElementById('demo-tricycles-input');
       const rawTricycles = tricyclesInp ? parseInt(tricyclesInp.value, 10) : c.tricycles;
-      if (!Number.isFinite(rawTricycles) || rawTricycles < MIN_TRICYCLES || rawTricycles > MAX_TRICYCLES) {
-        alert(`Number of tricycles must be between ${MIN_TRICYCLES} and ${MAX_TRICYCLES.toLocaleString()}.`);
+      if (!Number.isFinite(rawTricycles) || rawTricycles < minTricycles || rawTricycles > MAX_TRICYCLES) {
+        alert(`Number of tricycles must be between ${minTricycles} and ${MAX_TRICYCLES.toLocaleString()}.`);
         return;
       }
       c.tricycles = clampTricycles(rawTricycles);
