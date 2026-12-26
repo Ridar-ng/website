@@ -346,7 +346,6 @@ const StikaDemo = (() => {
 
     const prices = getStickerPrices();
     const hints = { small: '1/3 rear cover', medium: '2/3 rear cover', large: 'Full rear cover' };
-    const shortTag = { small: '1/3', medium: '2/3', large: 'Full' };
 
     ['small', 'medium', 'large'].forEach(size => {
       const isSelected = state.campaign.sticker_size === size;
@@ -354,9 +353,7 @@ const StikaDemo = (() => {
         ? el('div', { className: `demo-trike-sticker ${size} has-art` },
             el('img', { src: imgSrc, alt: `${size} sticker preview` })
           )
-        : el('div', { className: `demo-trike-sticker ${size} no-art` },
-            el('span', null, shortTag[size])
-          );
+        : el('div', { className: `demo-trike-sticker ${size} no-art` });
 
       const card = el('div', {
         className: `demo-sticker-card ${size}${isSelected ? ' selected' : ''}`,
