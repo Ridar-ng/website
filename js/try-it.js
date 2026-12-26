@@ -71,6 +71,7 @@ const StikaDemo = (() => {
       rate_amount: 500,
       verifications: 1,
       sticker_preview: null,
+      include_printing: true,
       sticker_size: 'medium',
     },
     contact: { full_name: '', email: '', phone: '', message: '', messageManuallyEdited: false },
@@ -122,7 +123,7 @@ const StikaDemo = (() => {
 
     // Stickers
     const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
-    const stickerTotal = c.sticker_preview ? (stickerPrices[c.sticker_size] * avg) : 0;
+    const stickerTotal = c.include_printing ? (stickerPrices[c.sticker_size] * avg) : 0;
 
     // Total sum
     const totalBase = adsCost + vTotal + stickerTotal;
@@ -314,8 +315,6 @@ const StikaDemo = (() => {
   }
 
   function renderStickerPreviews(imgSrc) {
-    if (!imgSrc) return 'Click to upload or drag sticker design';
-
     const tray = el('div', { className: 'demo-sticker-tray' });
 
     const prices = { small: 1000, medium: 2000, large: 4000 };
@@ -327,17 +326,19 @@ const StikaDemo = (() => {
         onClick: (e) => {
           e.stopPropagation(); // Don't trigger the upload zone click
           state.campaign.sticker_size = size;
-          const zone = document.getElementById('demo-upload-zone');
-          if (zone) {
-            zone.innerHTML = '';
-            zone.appendChild(renderStickerPreviews(imgSrc));
+          const printingContainer = document.getElementById('demo-printing-sizes');
+          if (printingContainer) {
+            printingContainer.innerHTML = '';
+            printingContainer.appendChild(renderStickerPreviews(state.campaign.sticker_preview));
           }
           updateBudgetDisplay(); // Update budget when size changes
         }
       },
         el('div', { className: 'label' }, size),
         el('div', { className: 'preview-wrap' },
-          el('img', { src: imgSrc })
+          imgSrc
+            ? el('img', { src: imgSrc })
+            : el('span', { style: 'font-size:0.7rem;color:#9ca3af;' }, 'Preview')
         ),
         el('div', { style: 'font-size: 0.7rem; font-weight: 700; color: #6d28d9; margin-top: 4px;' }, fmtMoney(prices[size])),
         el('div', { className: 'check' }, isSelected ? '\u2713' : '')
@@ -513,13 +514,13 @@ const StikaDemo = (() => {
       vField
     ));
 
-    // Sticker Upload Simulation
+    // Sticker Upload Simulation (Required to submit in portal)
     wrap.appendChild(el('div', { className: 'demo-field' },
-      el('label', { className: 'demo-label' }, 'Campaign Sticker Design (Optional)'),
+      el('label', { className: 'demo-label' }, 'Campaign Sticker Design (Required to submit)'),
       el('div', {
         className: 'demo-upload-zone',
         id: 'demo-upload-zone',
-        style: 'border: 2px dashed #d1d5db; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s;',
+        style: 'border: 2px dashed #d1d5db; border-radius: 12px; padding: 16px; text-align: center; cursor: pointer; transition: all 0.2s;',
         onClick: () => {
           const mockFile = document.createElement('input');
           mockFile.type = 'file';
@@ -531,10 +532,22 @@ const StikaDemo = (() => {
               reader.onload = (re) => {
                 state.campaign.sticker_preview = re.target.result;
                 const zone = document.getElementById('demo-upload-zone');
-                zone.innerHTML = '';
-                zone.appendChild(renderStickerPreviews(re.target.result));
-                zone.style.borderColor = '#8b5cf6';
-                zone.style.background = '#f5f3ff';
+                if (zone) {
+                  zone.innerHTML = '';
+                  zone.appendChild(
+                    el('div', { style: 'display:flex;align-items:center;justify-content:center;gap:10px;' },
+                      el('img', { src: re.target.result, style: 'max-height:56px;max-width:90px;object-fit:contain;border-radius:6px;border:1px solid #e5e7eb;background:#fff;padding:2px;' }),
+                      el('span', { style: 'font-size:.82rem;color:#4b5563;font-weight:500;' }, 'Sticker design ready (click to replace)')
+                    )
+                  );
+                  zone.style.borderColor = '#8b5cf6';
+                  zone.style.background = '#f5f3ff';
+                }
+                const sizesBox = document.getElementById('demo-printing-sizes');
+                if (sizesBox && state.campaign.include_printing) {
+                  sizesBox.innerHTML = '';
+                  sizesBox.appendChild(renderStickerPreviews(re.target.result));
+                }
                 updateBudgetDisplay();
               };
               reader.readAsDataURL(file);
@@ -542,7 +555,58 @@ const StikaDemo = (() => {
           };
           mockFile.click();
         }
-      }, renderStickerPreviews(state.campaign.sticker_preview))
+      },
+        state.campaign.sticker_preview
+          ? el('div', { style: 'display:flex;align-items:center;justify-content:center;gap:10px;' },
+              el('img', { src: state.campaign.sticker_preview, style: 'max-height:56px;max-width:90px;object-fit:contain;border-radius:6px;border:1px solid #e5e7eb;background:#fff;padding:2px;' }),
+              el('span', { style: 'font-size:.82rem;color:#4b5563;font-weight:500;' }, 'Sticker design ready (click to replace)')
+            )
+          : 'Click to upload or drag sticker design (optional to preview estimate)'
+      )
+    ));
+
+    // Optional Stika Sticker Printing (Defaults ON)
+    wrap.appendChild(el('div', {
+      className: 'demo-field',
+      style: 'border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;background:#fff;'
+    },
+      el('label', {
+        style: 'display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.9rem;font-weight:600;color:#111827;'
+      },
+        (() => {
+          const cb = el('input', {
+            type: 'checkbox',
+            id: 'demo-include-printing',
+            onChange: (e) => {
+              state.campaign.include_printing = e.target.checked;
+              const sizesBox = document.getElementById('demo-printing-sizes');
+              const selfNote = document.getElementById('demo-self-supplied-note');
+              if (sizesBox) {
+                sizesBox.style.display = state.campaign.include_printing ? 'block' : 'none';
+                if (state.campaign.include_printing) {
+                  sizesBox.innerHTML = '';
+                  sizesBox.appendChild(renderStickerPreviews(state.campaign.sticker_preview));
+                }
+              }
+              if (selfNote) {
+                selfNote.style.display = state.campaign.include_printing ? 'none' : 'block';
+              }
+              updateBudgetDisplay();
+            }
+          });
+          cb.checked = Boolean(state.campaign.include_printing);
+          return cb;
+        })(),
+        'Have Stika print your campaign stickers'
+      ),
+      el('div', {
+        id: 'demo-self-supplied-note',
+        style: `margin-top:6px;font-size:.78rem;color:#6b7280;display:${state.campaign.include_printing ? 'none' : 'block'};`
+      }, 'Self-supplied stickers selected (\u20A60 printing fee). You still attach sticker artwork for riders and verification.'),
+      el('div', {
+        id: 'demo-printing-sizes',
+        style: `margin-top:10px;display:${state.campaign.include_printing ? 'block' : 'none'};`
+      }, state.campaign.include_printing ? renderStickerPreviews(state.campaign.sticker_preview) : '')
     ));
 
     // Budget display
@@ -589,7 +653,9 @@ const StikaDemo = (() => {
     return [
       ecoRow('Base Cost', fmtMoney(b.adsCost)),
       ...(c.rate_type === 'fixed_daily' ? [ecoRow('Verifications', fmtMoney(b.verificationsCost))] : []),
-      ...(b.stickersCost > 0 ? [ecoRow('Sticker Printing', fmtMoney(b.stickersCost))] : []),
+      ...(b.stickersCost > 0
+        ? [ecoRow(`Sticker Printing (${c.sticker_size})`, fmtMoney(b.stickersCost))]
+        : [ecoRow('Sticker Printing (Self-supplied)', fmtMoney(0))]),
       ecoRow(stikaLabel, fmtMoney(b.stikaServiceFee)),
       ecoRow(agencyLabel, fmtMoney(b.agencyFee)),
       ecoRow('Estimated VAT (7.5%)', fmtMoney(vat)),
@@ -723,7 +789,7 @@ const StikaDemo = (() => {
       `${c.duration_days} days`,
       `${c.tricycles} tricycles`,
       rateSummary,
-      c.sticker_preview ? `Sticker: ${c.sticker_size}` : 'No sticker uploaded',
+      c.include_printing ? `Stika printing (${c.sticker_size})` : 'Self-supplied stickers',
     ];
 
     wrap.appendChild(el('div', { className: 'demo-handoff-card' },
@@ -794,7 +860,9 @@ const StikaDemo = (() => {
     const name = state.contact.full_name || 'Client';
     const typeLbl = CAMPAIGN_TYPES.find(t => t.value === c.type)?.label || c.type;
     const rateLbl = c.rate_type === 'per_hour' ? `\u20A6${c.rate_amount}/hour` : `\u20A6${c.rate_amount}/day`;
-    const stickerPart = c.sticker_preview ? ` with ${c.sticker_size} stickers` : '';
+    const stickerPart = c.include_printing
+      ? ` with ${c.sticker_size} Stika-printed stickers`
+      : ' with self-supplied stickers';
     const verificationPart = c.rate_type === 'fixed_daily' ? ` and ${c.verifications} verifications per tricycle` : '';
 
     return `Hello, I am ${name} and I would like to submit a ${typeLbl} campaign in ${c.location_name} for ${c.duration_days} days with ${c.tricycles} tricycles${stickerPart}${verificationPart} at ${rateLbl}. Estimated budget is ${fmtMoney(calcBudget().total)}.`;
@@ -808,6 +876,7 @@ const StikaDemo = (() => {
       name: (c.name || '').trim() || 'My Stika Campaign',
       campaignType: c.type || 'brand_awareness',
       hasSticker: Boolean(c.sticker_preview),
+      includePrinting: Boolean(c.include_printing),
       stickerSize: c.sticker_size || 'medium',
       stickerOmittedDueToSize: Boolean(c.sticker_preview),
       notes: message,
