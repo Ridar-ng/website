@@ -83,6 +83,7 @@ const StikaDemo = (() => {
       stikaServiceFeeRate: 0,
       agencyFeeRate: 0,
       verificationFee: 200,
+      stickerPrices: { small: 1000, medium: 2000, large: 4000 },
     },
   };
 
@@ -91,6 +92,16 @@ const StikaDemo = (() => {
       return Math.max(0, state.feeRates.verificationFee);
     }
     return 200; // Default ₦200 per verification unless updated by admin
+  }
+
+  function getStickerPrices() {
+    const src = (state.feeRates && state.feeRates.stickerPrices) || {};
+    const pick = (v, fb) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fb);
+    return {
+      small: pick(src.small, 1000),
+      medium: pick(src.medium, 2000),
+      large: pick(src.large, 4000),
+    };
   }
 
   // Leaflet references
@@ -122,8 +133,9 @@ const StikaDemo = (() => {
     const vTotal = (c.rate_type === 'fixed_daily') ? (vPrice * c.verifications * avg) : 0;
 
     // Stickers
-    const stickerPrices = { small: 1000, medium: 2000, large: 4000 };
-    const stickerTotal = c.include_printing ? (stickerPrices[c.sticker_size] * avg) : 0;
+    const stickerPrices = getStickerPrices();
+    const unitSticker = stickerPrices[c.sticker_size] ?? stickerPrices.medium;
+    const stickerTotal = c.include_printing ? (unitSticker * avg) : 0;
 
     // Total sum
     const totalBase = adsCost + vTotal + stickerTotal;
@@ -175,12 +187,27 @@ const StikaDemo = (() => {
         } else {
           minTricycles = DEFAULT_MIN_TRICYCLES;
         }
+        const rawStickerPrices = data.sticker_prices && typeof data.sticker_prices === 'object' ? data.sticker_prices : {};
+        const pickSticker = (raw, fallback) => {
+          const num = Number(raw);
+          return Number.isFinite(num) && num >= 0 ? num : fallback;
+        };
         state.feeRates = {
           loaded: true,
           stikaServiceFeeRate: Number.isFinite(stikaRate) ? Math.max(0, stikaRate) : 0,
           agencyFeeRate: Number.isFinite(agencyRate) ? Math.max(0, agencyRate) : 0,
           verificationFee: Number.isFinite(verifFee) ? Math.max(0, verifFee) : 200,
+          stickerPrices: {
+            small: pickSticker(rawStickerPrices.small ?? data.default_small_sticker_price, 1000),
+            medium: pickSticker(rawStickerPrices.medium ?? data.default_medium_sticker_price, 2000),
+            large: pickSticker(rawStickerPrices.large ?? data.default_large_sticker_price, 4000),
+          },
         };
+        const printingSizesEl = document.getElementById('demo-printing-sizes');
+        if (printingSizesEl && state.campaign.include_printing) {
+          printingSizesEl.innerHTML = '';
+          printingSizesEl.appendChild(renderStickerPreviews(state.campaign.sticker_preview));
+        }
         const tricyclesInp = document.getElementById('demo-tricycles-input');
         if (tricyclesInp) {
           tricyclesInp.min = String(minTricycles);
@@ -317,7 +344,7 @@ const StikaDemo = (() => {
   function renderStickerPreviews(imgSrc) {
     const tray = el('div', { className: 'demo-sticker-tray' });
 
-    const prices = { small: 1000, medium: 2000, large: 4000 };
+    const prices = getStickerPrices();
     const hints = { small: '1/3 rear cover', medium: '2/3 rear cover', large: 'Full rear cover' };
     const shortTag = { small: '1/3', medium: '2/3', large: 'Full' };
 
