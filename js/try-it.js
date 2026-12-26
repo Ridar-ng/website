@@ -318,9 +318,19 @@ const StikaDemo = (() => {
     const tray = el('div', { className: 'demo-sticker-tray' });
 
     const prices = { small: 1000, medium: 2000, large: 4000 };
+    const hints = { small: '1/3 rear cover', medium: '2/3 rear cover', large: 'Full rear cover' };
+    const shortTag = { small: '1/3', medium: '2/3', large: 'Full' };
 
     ['small', 'medium', 'large'].forEach(size => {
       const isSelected = state.campaign.sticker_size === size;
+      const stickerBox = imgSrc
+        ? el('div', { className: `demo-trike-sticker ${size} has-art` },
+            el('img', { src: imgSrc, alt: `${size} sticker preview` })
+          )
+        : el('div', { className: `demo-trike-sticker ${size} no-art` },
+            el('span', null, shortTag[size])
+          );
+
       const card = el('div', {
         className: `demo-sticker-card ${size}${isSelected ? ' selected' : ''}`,
         onClick: (e) => {
@@ -336,11 +346,13 @@ const StikaDemo = (() => {
       },
         el('div', { className: 'label' }, size),
         el('div', { className: 'preview-wrap' },
-          imgSrc
-            ? el('img', { src: imgSrc })
-            : el('span', { style: 'font-size:0.7rem;color:#9ca3af;' }, 'Preview')
+          el('div', { className: 'demo-trike-stage' },
+            el('img', { src: 'images/tricycle-rear.jpg', alt: 'Tricycle upper rear cover', className: 'demo-trike-base' }),
+            el('div', { className: 'demo-trike-canopy' }, stickerBox)
+          )
         ),
-        el('div', { style: 'font-size: 0.7rem; font-weight: 700; color: #6d28d9; margin-top: 4px;' }, fmtMoney(prices[size])),
+        el('div', { style: 'font-size: 0.72rem; font-weight: 700; color: #6d28d9; margin-top: 6px;' }, fmtMoney(prices[size])),
+        el('div', { style: 'font-size: 0.68rem; color: #6b7280;' }, hints[size]),
         el('div', { className: 'check' }, isSelected ? '\u2713' : '')
       );
       tray.appendChild(card);

@@ -947,12 +947,16 @@ footer img.h-12 {
 
 /* Sticker Preview Tray */
 .demo-sticker-tray {
-  display: flex;
-  gap: 16px;
-  justify-content: center;
-  align-items: flex-end;
-  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
   animation: fadeIn 0.4s ease-out;
+}
+@media (max-width: 640px) {
+  .demo-sticker-tray {
+    grid-template-columns: 1fr;
+  }
 }
 .demo-sticker-card {
   background: #fff;
@@ -962,6 +966,7 @@ footer img.h-12 {
   display: flex;
   flex-direction: column;
   align-items: center;
+  cursor: pointer;
   transition: all 0.2s;
   box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
@@ -977,7 +982,7 @@ footer img.h-12 {
 .demo-sticker-card .label {
   font-size: 0.75rem;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: #4b5563;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -986,18 +991,70 @@ footer img.h-12 {
   color: #6d28d9;
 }
 .demo-sticker-card .preview-wrap {
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
-  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  height: 60px; /* Fixed height for all */
+  width: 100%;
+  height: 176px;
+  padding: 6px;
 }
-.demo-sticker-card.small .preview-wrap { width: 80px; }
-.demo-sticker-card.medium .preview-wrap { width: 130px; }
-.demo-sticker-card.large .preview-wrap { width: 190px; }
+.demo-trike-stage {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 466 / 497;
+  max-width: 100%;
+}
+.demo-trike-base {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+.demo-trike-canopy {
+  position: absolute;
+  top: 9.5%;
+  left: 15.2%;
+  width: 68%;
+  height: 29.5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  clip-path: polygon(3% 0%, 97% 0%, 100% 100%, 0% 100%);
+}
+.demo-trike-sticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: all 0.2s;
+}
+.demo-trike-sticker.has-art {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.demo-trike-sticker.no-art {
+  background: rgba(124, 58, 237, 0.85);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 2px;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+.demo-trike-sticker.small { width: 44%; height: 76%; }
+.demo-trike-sticker.medium { width: 74%; height: 90%; }
+.demo-trike-sticker.large { width: 100%; height: 100%; }
+.demo-trike-sticker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 
 .demo-sticker-card .check {
   margin-top: 8px;
@@ -1016,13 +1073,6 @@ footer img.h-12 {
   background: #8b5cf6;
   border-color: #8b5cf6;
   color: #fff;
-}
-
-.demo-sticker-card img {
-  max-width: 90%;
-  max-height: 90%;
-  object-fit: contain;
-  transition: transform 0.3s;
 }
 
 @keyframes fadeIn {
